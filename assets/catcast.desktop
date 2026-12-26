@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=catcast
+Comment=Cast to and control a Chromecast
+Exec=catcast %F
+Icon=catcast
+Categories=AudioVideo;Player;
+StartupWMClass=dev-minusone-catcast-desktop-MainKt

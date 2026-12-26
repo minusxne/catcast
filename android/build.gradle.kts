@@ -11,8 +11,8 @@ android {
         applicationId = "dev.minusone.catcast"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = providers.gradleProperty("catcast.version").get()
     }
     // The interface is shared with the desktop app.
     sourceSets["main"].kotlin.directories += "../ui/src"

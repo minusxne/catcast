@@ -1,6 +1,7 @@
 package dev.minusone.catcast.android
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -15,6 +16,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.IntentCompat
 import dev.minusone.catcast.ui.App
@@ -40,10 +42,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val transparent = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        val transparent = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(transparent, transparent)
         setContent {
-            App(app.state, painterResource(R.drawable.logo), onPickFiles = { picker.launch(arrayOf("video/*", "audio/*", "image/*")) }) {
+            App(app.state, painterResource(R.drawable.logo), dark = isSystemInDarkTheme(), onPickFiles = { picker.launch(arrayOf("video/*", "audio/*", "image/*")) }) {
                 Step(1, "Tell Stremio to ask", "In Stremio: Settings, Player, Play in external player, then Allow Choosing.")
                 Step(2, "Pick a stream", "When Android asks which app to use, choose catcast. Keep Stremio running while you watch: torrents come through it.")
                 Step(3, "If it doesn't play", "A phone can't convert video, so choose a stream with H.264 (x264) and AAC, up to 1080p.")

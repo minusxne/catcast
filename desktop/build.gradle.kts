@@ -1,5 +1,3 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -8,6 +6,7 @@ plugins {
 
 // The interface is plain Compose code that the Android app compiles too.
 kotlin.sourceSets.main { kotlin.srcDir("../ui/src") }
+tasks.processResources { from("../assets/catcast.svg") }
 
 dependencies {
     implementation(project(":core"))
@@ -26,17 +25,14 @@ dependencies {
 compose.desktop.application {
     mainClass = "dev.minusone.catcast.desktop.MainKt"
     nativeDistributions {
-        targetFormats(TargetFormat.Deb)
         packageName = "catcast"
-        packageVersion = "0.1.0"
+        packageVersion = providers.gradleProperty("catcast.version").get()
         description = "Cast to and control a Chromecast"
         licenseFile.set(rootProject.file("LICENSE"))
         // jdk.crypto.ec: the Chromecast's TLS uses elliptic curves
         modules("java.instrument", "java.naming", "java.net.http", "jdk.crypto.ec", "jdk.dynalink", "jdk.unsupported")
         linux {
             iconFile.set(rootProject.file("assets/catcast.png"))
-            menuGroup = "AudioVideo"
-            shortcut = true
         }
     }
 }

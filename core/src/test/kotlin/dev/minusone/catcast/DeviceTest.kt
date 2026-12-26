@@ -1,7 +1,6 @@
 package dev.minusone.catcast
 
 import dev.minusone.catcast.cast.CastClient
-import dev.minusone.catcast.cast.CastDevice
 import dev.minusone.catcast.cast.LoadRequest
 import dev.minusone.catcast.cast.PlayerState
 import dev.minusone.catcast.media.LocalFiles

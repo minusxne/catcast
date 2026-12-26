@@ -78,7 +78,7 @@ fun main(args: Array<String>) {
             state = rememberWindowState(size = DpSize(1080.dp, 720.dp)),
         ) {
             window.minimumSize = Dimension(420, 480)
-            App(state, logo, Modifier.fileDrop { state.addFiles(it) }, { state.addFiles(chooseFiles(window)) }) { StremioSetup(controller.settings) }
+            App(state, logo, Modifier.fileDrop { state.addFiles(it) }, onPickFiles = { state.addFiles(chooseFiles(window)) }) { StremioSetup(controller.settings) }
             DisposableEffect(Unit) { onDispose { controller.close() } }
         }
     }

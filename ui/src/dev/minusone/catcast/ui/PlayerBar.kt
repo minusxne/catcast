@@ -116,7 +116,7 @@ internal fun NowPlaying(state: AppState, status: CastStatus, media: CastMedia?, 
             val detail = playingDetail(media, loading)
             if (detail.isNotEmpty()) Text(
                 detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                color = if (loading || media?.state == PlayerState.BUFFERING) CatYellow else muted,
+                color = if (loading || media?.state == PlayerState.BUFFERING) MaterialTheme.colorScheme.primary else muted,
             )
         }
     }
@@ -137,7 +137,7 @@ internal fun Transport(state: AppState, status: CastStatus, media: CastMedia?, l
 @Composable
 internal fun PlayPause(state: AppState, media: CastMedia?, loading: Boolean) {
     FilledIconButton({ state.controller.togglePlay() }, Modifier.size(42.dp), enabled = media != null && !loading) {
-        if (loading || media?.state == PlayerState.BUFFERING) CircularProgressIndicator(Modifier.size(20.dp), color = CatYellow, strokeWidth = 2.dp)
+        if (loading || media?.state == PlayerState.BUFFERING) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
         else if (media?.state == PlayerState.PLAYING) Icon(Icons.Rounded.Pause, "Pause")
         else Icon(Icons.Rounded.PlayArrow, "Play")
     }
@@ -169,7 +169,7 @@ internal fun Options(state: AppState, withQueue: Boolean = true) {
         QualityMenu(quality, c::setQuality)
         if (subtitles.isNotEmpty()) SubtitleMenu(subtitles, subtitle) { c.setSubtitle(it) }
         if (withQueue) IconButton({ state.showQueue = !state.showQueue }) {
-            Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = if (state.showQueue) CatBlue else MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = if (state.showQueue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -179,13 +179,13 @@ private fun SubtitleMenu(subtitles: List<Subtitle>, current: Int?, onPick: (Int?
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) {
-            Icon(Icons.Rounded.Subtitles, "Subtitles", tint = if (current != null) CatBlue else MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Rounded.Subtitles, "Subtitles", tint = if (current != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         }
         DropdownMenu(open, { open = false }, Modifier.heightIn(max = 420.dp)) {
             val choices = listOf<Int?>(null) + subtitles.indices
             choices.forEach { i ->
                 DropdownMenuItem(
-                    text = { Text(i?.let { subtitles[it].label } ?: "No subtitles", color = if (i == current) CatBlue else MaterialTheme.colorScheme.onSurface) },
+                    text = { Text(i?.let { subtitles[it].label } ?: "No subtitles", color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
                     onClick = { open = false; onPick(i) },
                 )
             }
@@ -230,7 +230,7 @@ private fun QualityMenu(quality: Quality, onPick: (Quality) -> Unit) {
         DropdownMenu(open, { open = false }) {
             Quality.entries.forEach { q ->
                 DropdownMenuItem(
-                    text = { Text(q.label, color = if (q == quality) CatBlue else MaterialTheme.colorScheme.onSurface) },
+                    text = { Text(q.label, color = if (q == quality) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
                     onClick = { open = false; onPick(q) },
                 )
             }
@@ -243,7 +243,7 @@ private fun QualityMenu(quality: Quality, onPick: (Quality) -> Unit) {
 private fun ThinSlider(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier, enabled: Boolean, max: Float = 1f) {
     val state = remember(max) { SliderState(value.coerceIn(0f, max), trackRange = 0f..max) }
     state.value = value.coerceIn(0f, max)
-    val active = if (enabled) CatBlue else MaterialTheme.colorScheme.outline
+    val active = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     val rest = MaterialTheme.colorScheme.surfaceContainerHighest
     Slider(
         state, onChange, modifier.height(24.dp), enabled = enabled, onValueChangeFinished = onDone,

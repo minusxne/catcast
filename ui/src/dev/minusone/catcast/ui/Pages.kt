@@ -230,7 +230,7 @@ fun EntryRow(
         Column(Modifier.weight(1f).padding(horizontal = if (compact) 12.dp else 16.dp)) {
             Text(
                 entry.title, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
-                color = if (current) CatBlue else MaterialTheme.colorScheme.onSurface,
+                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             val detail = listOfNotNull(entry.subtitle.ifEmpty { null }, entry.durationSec?.let { clock(it.toDouble()) }).joinToString("  ·  ")
             if (detail.isNotEmpty()) Text(

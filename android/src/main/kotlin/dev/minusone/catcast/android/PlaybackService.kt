@@ -1,5 +1,6 @@
 package dev.minusone.catcast.android
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -140,6 +141,7 @@ class PlaybackService : Service() {
         publish(now)
     }
 
+    @SuppressLint("NotificationPermission") // a media session's notification needs no permission
     private fun publish(now: Now) {
         session.setMetadata(
             MediaMetadata.Builder()
@@ -174,7 +176,7 @@ class PlaybackService : Service() {
     private fun notification(now: Now): Notification {
         val paused = now.state == PlayerState.PAUSED
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_cat)
             .setContentTitle(now.title)
             .setContentText(now.detail)
             .setSubText(cast.device.value?.name)

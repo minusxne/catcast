@@ -4,6 +4,15 @@
 
 Cast to a Chromecast and control it, without Google Home. Native apps for Linux and Android.
 
+One of a pair: catcast plays things, and [catcast manager](https://github.com/minusxne/catcast-manager), the red one, sets the Chromecast up.
+
+<p align="center"><img src="assets/screenshots/linux.png" width="820" alt="catcast on Linux: search results, the queue and the player"></p>
+<p align="center">
+  <img src="assets/screenshots/android-search.png" width="260" alt="Searching on Android">
+  <img src="assets/screenshots/android-player.png" width="260" alt="The player on Android">
+  <img src="assets/screenshots/android-stremio.png" width="260" alt="Setting up Stremio on Android">
+</p>
+
 - **NewPipe**: search and cast YouTube, YouTube Music and SoundCloud with
   [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). No account, no ads.
 - **Stremio**: pick a stream in the Stremio app and it plays on the TV, with its poster and subtitles.
@@ -22,6 +31,8 @@ Android 10 or newer.
 - The TV shows up as a player in the notifications and on the lock screen, and the volume keys control it.
 - Playing goes on with the screen off. The phone has to stay on the same Wi-Fi, because the TV streams from it.
 
+<p align="center"><img src="assets/screenshots/android-notification.png" width="344" alt="The TV as a player in Android's notifications"></p>
+
 For Stremio: Settings, Player, *Play in external player*, then *Allow Choosing*, and choose catcast when Android
 asks. The phone can't convert video, so pick streams with H.264 (x264) and AAC sound, up to 1080p.
 
@@ -31,13 +42,16 @@ over a build signed with the same key.
 
 ## Linux
 
-```
-./install.sh            # build and install for the current user, no root
-./install.sh uninstall
-```
+From [Releases](https://github.com/minusxne/catcast/releases), for 64-bit x86:
 
-Building needs a full JDK 17 or newer (with `javac` and `jpackage`); the installed app carries its own
-runtime. `./gradlew :desktop:packageDeb` makes a .deb instead.
+- **Debian, Ubuntu and relatives**: `sudo apt install ./catcast_1.0.0_amd64.deb`
+- **Anything else**: unpack `catcast-1.0.0-linux-x86_64.tar.gz` and run `./install.sh`. It installs for the current
+  user, without root; `./install.sh uninstall` removes it. Or just start `app/bin/catcast`.
+
+Both bring their own Java. Install `ffmpeg` too if you want conversion.
+
+From the source, `./install.sh` builds first, which needs a full JDK 17 or newer (with `javac` and `jpackage`).
+`./package.sh` builds everything a release has, APK included, into `dist`.
 
 ```
 catcast                                         # open the app
@@ -108,6 +122,6 @@ With `-Plive=true` the desktop tests also draw the window into `desktop/build/sn
 - YouTube live streams
 - Subtitles for local files, and those inside a video file
 
-## Licence
+## License
 
-GPL-3.0-or-later, as NewPipeExtractor requires. Not affiliated with Google.
+GPL-3.0-or-later, as NewPipeExtractor requires. Not affiliated with Google, YouTube, SoundCloud, NewPipe or Stremio.

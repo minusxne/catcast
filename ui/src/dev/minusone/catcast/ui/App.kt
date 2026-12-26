@@ -73,7 +73,10 @@ import dev.minusone.catcast.stremio.StremioSource
  * files, and explaining how to connect Stremio.
  */
 @Composable
-fun App(state: AppState, logo: Painter, modifier: Modifier = Modifier, onPickFiles: () -> Unit, stremioSetup: @Composable () -> Unit) = CatcastTheme {
+fun App(
+    state: AppState, logo: Painter, modifier: Modifier = Modifier, dark: Boolean = true,
+    onPickFiles: () -> Unit, stremioSetup: @Composable () -> Unit,
+) = CatcastTheme(dark) {
     Surface(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             val width = maxWidth
@@ -177,7 +180,7 @@ private fun DevicePicker(state: AppState, compact: Boolean, modifier: Modifier) 
             if (connecting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             else Icon(
                 if (device != null) Icons.Rounded.CastConnected else Icons.Rounded.Cast, if (compact) device?.name ?: "Choose device" else null, Modifier.size(20.dp),
-                if (device != null) CatGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                if (device != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (compact) return@Row
             Spacer(Modifier.width(12.dp))
@@ -199,7 +202,7 @@ private fun DevicePicker(state: AppState, compact: Boolean, modifier: Modifier) 
             devices.forEach { d ->
                 DropdownMenuItem(
                     text = { Column { Text(d.name); Text(d.host, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                    leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(if (d.host == device?.host) CatGreen else Color.Transparent)) },
+                    leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(if (d.host == device?.host) MaterialTheme.colorScheme.primary else Color.Transparent)) },
                     onClick = { open = false; controller.connect(d) },
                 )
             }

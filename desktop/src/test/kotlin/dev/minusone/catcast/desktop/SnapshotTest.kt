@@ -62,7 +62,7 @@ class SnapshotTest {
             step(800, "1-start")
             state.controller.start()
             val source = state.controller.sources.first() as SearchableSource
-            state.search(source).query = "big buck bunny"
+            state.search(source).query = "blender open movie"
             runBlocking { state.search(source).run() }
             step(4000, "2-results")
             assertTrue(state.search(source).results!!.isNotEmpty())
