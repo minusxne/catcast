@@ -1,4 +1,4 @@
-package dev.minusone.catcast.desktop
+package dev.minusone.catcast.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -76,7 +83,9 @@ fun SearchPage(state: AppState, source: SearchableSource) {
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var opening by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     val submit: () -> Unit = {
+        keyboard?.hide()
         scope.launch {
             if (search.query.trim().isLink()) {
                 opening = true
@@ -90,14 +99,15 @@ fun SearchPage(state: AppState, source: SearchableSource) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 search.query, { search.query = it },
-                Modifier.fillMaxWidth().onEnter(submit), singleLine = true, shape = RoundedCornerShape(14.dp),
+                Modifier.fillMaxWidth().onEnter(submit), singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { submit() }, shape = RoundedCornerShape(14.dp),
                 placeholder = { Text("Search ${search.category} or paste a link") },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 trailingIcon = if (search.query.isEmpty()) null else {
                     { IconButton({ search.query = "" }) { Icon(Icons.Rounded.Close, "Clear", Modifier.size(20.dp)) } }
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 source.categories.forEach { c ->
                     FilterChip(search.category == c, { search.category = c; if (search.results != null) scope.launch { search.run() } }, { Text(c) })
                 }
@@ -108,7 +118,7 @@ fun SearchPage(state: AppState, source: SearchableSource) {
         when {
             opening || (search.busy && results == null) -> Centered { CircularProgressIndicator() }
             failure != null -> Hint("That didn't work", failure)
-            results == null -> Hint("Find something to put on the TV", "Click a result to cast it, or add it to the queue for later.")
+            results == null -> Hint("Find something to put on the TV", "Pick one to cast it, or add it to the queue for later.")
             results.isEmpty() -> Hint("No results", "Try other words or another category.")
             else -> {
                 LazyColumn(state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
@@ -132,7 +142,8 @@ fun SearchPage(state: AppState, source: SearchableSource) {
 @Composable
 fun FilesPage(state: AppState, onPick: () -> Unit) {
     if (state.files.isEmpty()) {
-        Hint("Cast files from this computer", "Drop videos, music or pictures here, or choose them. What the Chromecast can't play is converted on the way.") {
+        val formats = if (state.controller.converts) "What the Chromecast can't play is converted on the way." else "MP4 with H.264 works on every Chromecast."
+        Hint("Cast your own files", "Choose videos, music or pictures. $formats") {
             Button(onPick) { Text("Choose files") }
         }
         return
@@ -178,6 +189,7 @@ fun LinkPage(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 link, { link = it }, Modifier.weight(1f).onEnter(submit), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { submit() },
                 shape = RoundedCornerShape(14.dp), placeholder = { Text("https://") },
             )
             Button(submit, enabled = link.isNotBlank() && !busy) { Text(if (busy) "Opening…" else "Cast") }

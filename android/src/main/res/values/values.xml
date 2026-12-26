@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">catcast</string>
+    <color name="background">#111214</color>
+    <color name="icon_background">#F4F6FA</color>
+    <style name="Theme.Catcast" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

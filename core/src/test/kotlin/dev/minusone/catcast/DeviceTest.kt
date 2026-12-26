@@ -66,7 +66,7 @@ class DeviceTest {
                     c.status.first { s ->
                         c.error.value?.let { error("${File(e.uri).name}: $it") }
                         c.queue.value.index == i && !c.loading.value && s.media?.title == e.title &&
-                            (s.media?.state == PlayerState.PLAYING || e.kind == MediaKind.IMAGE)
+                            (s.media.state == PlayerState.PLAYING || e.kind == MediaKind.IMAGE)
                     }
                 }
                 log("on TV: ${File(e.uri).name} ${c.status.value.media?.state} duration=${c.status.value.media?.duration}")

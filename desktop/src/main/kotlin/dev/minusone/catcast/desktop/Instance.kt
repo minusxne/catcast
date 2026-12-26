@@ -1,5 +1,6 @@
 package dev.minusone.catcast.desktop
 
+import dev.minusone.catcast.ui.isLink
 import java.io.File
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress

@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,21 +107,31 @@ class CastController(
     private var connection: Connection? = null
     private val connectLock = Mutex()
     private var playJob: Job? = null
+    private var reconnecting: Job? = null
+    /** Disconnected on purpose, so don't reconnect by itself. */
+    @Volatile private var left = false
+    /** Something was chosen before there was a Chromecast to play it on. */
+    @Volatile private var waiting = false
     /** Media session whose end was already acted on, so one ending can't skip two entries. */
     private var endedSession: Int? = null
 
+    /** Whether formats the Chromecast can't play are converted. */
+    val converts get() = converter != null
+
+    /** Looks for devices and reconnects to the last one. Call again when the app comes back or the network changes. */
     fun start() {
-        discovery.start()
-        // Reconnect to the last device by address: faster than waiting for discovery.
+        discovery.refresh()
+        if (left || _device.value != null || _connecting.value || reconnecting?.isActive == true) return
+        // By address: faster than waiting for discovery.
         settings.lastHost?.let { host ->
-            scope.launch {
+            reconnecting = scope.launch {
                 CastDevice.probe(host, http)?.let { discovery.add(it); if (_device.value == null) attempt { connectTo(it) } }
             }
         }
     }
 
     fun close() {
-        disconnect()
+        hangUp()
         discovery.close()
     }
 
@@ -138,7 +149,8 @@ class CastController(
     }
 
     private suspend fun connectTo(device: CastDevice) = connectLock.withLock {
-        disconnect()
+        hangUp()
+        left = false
         _connecting.value = true
         try {
             val client = CastClient(device, scope)
@@ -152,6 +164,7 @@ class CastController(
             }
             connection = Connection(client, MediaServer(client.localAddress), watcher)
             settings.lastHost = device.host
+            if (waiting) playCurrent()
         } finally {
             _connecting.value = false
         }
@@ -159,6 +172,11 @@ class CastController(
 
     /** Leaves the TV playing what the Chromecast can fetch by itself; relayed streams stop. */
     fun disconnect() {
+        left = true
+        scope.launch { connectLock.withLock { hangUp() } }
+    }
+
+    private fun hangUp() {
         playJob?.cancel()
         connection?.run { watcher.cancel(); client.close(); server.close() }
         connection = null
@@ -175,7 +193,7 @@ class CastController(
 
     private fun onStatus(status: CastStatus) {
         if (!status.connected) {
-            status.error?.let { _error.value = it; disconnect() }
+            status.error?.let { _error.value = it; hangUp() }
             return
         }
         val media = status.media ?: return
@@ -192,11 +210,12 @@ class CastController(
     // ---- playing ----
 
     /** Plays whatever is behind [link], using the first source that recognises it. Returns what it was. */
-    suspend fun playLink(link: String): MediaEntry? {
+    suspend fun playLink(link: String): MediaEntry? = playFound { sources.firstNotNullOfOrNull { it.open(link.trim()) } }
+
+    /** Like [playLink], for callers that know better where to look. */
+    suspend fun playFound(find: suspend () -> MediaEntry?): MediaEntry? {
         var entry: MediaEntry? = null
-        attempt {
-            entry = sources.firstNotNullOfOrNull { it.open(link.trim()) } ?: throw CastException("Nothing playable behind that link")
-        }
+        attempt { entry = find() ?: throw CastException("Found nothing to play there") }
         entry?.let { play(listOf(it)) }
         return entry
     }
@@ -234,9 +253,13 @@ class CastController(
         val entry = _queue.value.current ?: return null
         val target = connection
         if (target == null) {
-            _error.value = "Pick a Chromecast first"
-            return null
+            waiting = true
+            return scope.launch {
+                if (settings.lastHost != null) delay(4_000) // probably still reconnecting
+                if (waiting) _error.value = "Pick a Chromecast to play this on"
+            }
         }
+        waiting = false
         playJob?.cancel()
         return scope.launch(start = CoroutineStart.LAZY) {
             _loading.value = true
@@ -328,6 +351,7 @@ class CastController(
     /** Clears the TV, whatever is on it. */
     fun stop(): Job {
         playJob?.cancel()
+        waiting = false
         _loading.value = false
         _queue.value = Queue()
         _subtitles.value = emptyList()

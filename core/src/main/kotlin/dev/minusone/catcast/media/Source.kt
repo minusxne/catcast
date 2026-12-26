@@ -45,7 +45,7 @@ sealed interface Playable {
 }
 
 /**
- * A place media comes from. Adding one (Stremio, Navidrome, ...) means implementing this in its own
+ * A place media comes from. Adding one (Navidrome, ...) means implementing this in its own
  * module and passing it to CastController; nothing in the core knows about particular sources.
  */
 interface Source {

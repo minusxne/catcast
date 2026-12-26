@@ -96,10 +96,12 @@ class NewPipeSource(private val http: OkHttpClient) : SearchableSource {
 
     /**
      * About one in eight YouTube lookups returns links that stop working after the first megabyte.
-     * It affects all streams of that lookup and not the next one, so check the end of one and ask again.
+     * It affects all streams of that lookup, so check the end of one and ask again. Bad ones come in bursts,
+     * hence the growing pause.
      */
     private fun workingStreams(url: String): StreamInfo {
-        repeat(MAX_LOOKUPS) {
+        repeat(MAX_LOOKUPS) { attempt ->
+            if (attempt > 1) Thread.sleep(400L * attempt)
             val info = StreamInfo.getInfo(NewPipe.getServiceByUrl(url), url)
             val sample = info.audioStreams.firstOrNull(::isPlainFile) ?: return info
             val size = sample.content.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull() ?: return info

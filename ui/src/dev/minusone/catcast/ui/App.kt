@@ -1,13 +1,19 @@
-package dev.minusone.catcast.desktop
+package dev.minusone.catcast.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,12 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draganddrop.DragAndDropEvent
-import androidx.compose.ui.draganddrop.DragAndDropTarget
-import androidx.compose.ui.draganddrop.DragData
-import androidx.compose.ui.draganddrop.dragData
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -66,42 +67,54 @@ import dev.minusone.catcast.media.SearchableSource
 import dev.minusone.catcast.media.Source
 import dev.minusone.catcast.media.WebLinks
 import dev.minusone.catcast.stremio.StremioSource
-import java.io.File
-import java.net.URI
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+/**
+ * The whole interface, for any window size. The parts only the platform can do are passed in: choosing
+ * files, and explaining how to connect Stremio.
+ */
 @Composable
-fun App(state: AppState, logo: Painter, pickFiles: () -> List<File>) = CatcastTheme {
-    val drop = remember {
-        object : DragAndDropTarget {
-            override fun onDrop(event: DragAndDropEvent): Boolean {
-                val files = (event.dragData() as? DragData.FilesList)?.readFiles() ?: return false
-                state.addFiles(files.map { File(URI(it)) })
-                return true
+fun App(state: AppState, logo: Painter, modifier: Modifier = Modifier, onPickFiles: () -> Unit, stremioSetup: @Composable () -> Unit) = CatcastTheme {
+    Surface(modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val width = maxWidth
+            val page: @Composable () -> Unit = {
+                val page = state.page
+                when {
+                    page is SearchableSource -> SearchPage(state, page)
+                    page is StremioSource -> StremioPage(state, page, stremioSetup)
+                    page.id == LocalFiles.ID -> FilesPage(state, onPickFiles)
+                    else -> LinkPage(state)
+                }
             }
-        }
-    }
-    Surface(Modifier.fillMaxSize().dragAndDropTarget({ it.dragData() is DragData.FilesList }, drop)) {
-        BoxWithConstraints {
-            // Half a screen in a tiling window manager
-            val compact = maxWidth < 840.dp
-            Column {
+            if (width < 600.dp) PhoneLayout(state, logo, page)
+            else Column {
                 Row(Modifier.weight(1f)) {
-                    Sidebar(state, logo, compact)
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        when (val page = state.page) {
-                            is SearchableSource -> SearchPage(state, page)
-                            is StremioSource -> StremioPage(state, page)
-                            is LocalFiles -> FilesPage(state) { state.addFiles(pickFiles()) }
-                            else -> LinkPage(state)
-                        }
-                    }
+                    // Half a screen in a tiling window manager
+                    Sidebar(state, logo, compact = width < 840.dp)
+                    Box(Modifier.weight(1f).fillMaxHeight()) { page() }
                     AnimatedVisibility(state.showQueue) { QueuePanel(state) }
                 }
                 ErrorBar(state)
                 // Its row of controls needs more room than the pages do.
-                PlayerBar(state, compact = this@BoxWithConstraints.maxWidth < 1060.dp)
+                PlayerBar(state, compact = width < 1060.dp)
             }
+        }
+    }
+}
+
+@Composable
+private fun PhoneLayout(state: AppState, logo: Painter, page: @Composable () -> Unit) = Column {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(logo, null, Modifier.size(32.dp))
+        Text("catcast", Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.headlineSmall)
+        DevicePicker(state, compact = true, Modifier)
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) { page() }
+    ErrorBar(state)
+    MiniPlayer(state)
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = WindowInsets(0)) {
+        state.controller.sources.forEach { source ->
+            NavigationBarItem(source == state.page, { state.page = source }, { Icon(source.icon(), null) }, label = { Text(source.name) })
         }
     }
 }
@@ -120,16 +133,15 @@ private fun Sidebar(state: AppState, logo: Painter, compact: Boolean) {
             NavItem(source.icon(), source.name, compact, selected = source == state.page) { state.page = source }
         }
         Spacer(Modifier.weight(1f))
-        DevicePicker(state, compact)
+        DevicePicker(state, compact, Modifier.fillMaxWidth())
     }
 }
 
 private fun Source.icon(): ImageVector = when (this) {
     is SearchableSource -> Icons.Rounded.Search
     is StremioSource -> Icons.Rounded.LiveTv
-    is LocalFiles -> Icons.Rounded.Folder
     is WebLinks -> Icons.Rounded.Link
-    else -> Icons.Rounded.Extension
+    else -> if (id == LocalFiles.ID) Icons.Rounded.Folder else Icons.Rounded.Extension
 }
 
 @Composable
@@ -148,7 +160,7 @@ private fun NavItem(icon: ImageVector, label: String, compact: Boolean, selected
 }
 
 @Composable
-private fun DevicePicker(state: AppState, compact: Boolean) {
+private fun DevicePicker(state: AppState, compact: Boolean, modifier: Modifier) {
     val controller = state.controller
     val devices by controller.devices.collectAsState()
     val device by controller.device.collectAsState()
@@ -158,8 +170,8 @@ private fun DevicePicker(state: AppState, compact: Boolean) {
 
     Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable { open = true }.padding(12.dp),
+            modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable { open = true; controller.start() }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (connecting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -206,7 +218,8 @@ private fun DevicePicker(state: AppState, compact: Boolean) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("For when your Chromecast doesn't show up in the list. Your router shows its IP address.")
-                    OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth().onEnter(connect), singleLine = true, placeholder = { Text("192.168.1.20") })
+                    OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth().onEnter(connect), singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions { connect() }, placeholder = { Text("192.168.1.20") })
                 }
             },
             confirmButton = { TextButton(connect, enabled = address.isNotBlank()) { Text("Connect") } },

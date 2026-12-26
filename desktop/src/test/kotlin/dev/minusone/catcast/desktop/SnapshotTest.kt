@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import dev.minusone.catcast.media.SearchableSource
+import dev.minusone.catcast.ui.App
+import dev.minusone.catcast.ui.AppState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +48,7 @@ class SnapshotTest {
             val mark = ImageComposeScene(512, 512, Density(1f)) { androidx.compose.foundation.Image(logo, null) }
             mark.save("logo"); mark.close()
         }
-        val scene = ImageComposeScene(1080, 720, Density(1f), Dispatchers.Swing) { App(state, logo) { emptyList() } }
+        val scene = ImageComposeScene(1080, 720, Density(1f), Dispatchers.Swing) { App(state, logo, onPickFiles = {}) { StremioSetup(state.controller.settings) } }
         fun step(ms: Long, name: String? = null, act: ImageComposeScene.() -> Unit = {}) {
             runBlocking(Dispatchers.Swing) { scene.act() }
             val end = System.currentTimeMillis() + ms
@@ -77,9 +79,12 @@ class SnapshotTest {
             state.showQueue = false
             listOf("stremio", "files", "links").forEach { id -> state.page = state.controller.sources.first { it.id == id }; step(900, "page-$id") }
             state.page = state.controller.sources.first()
-            val narrow = ImageComposeScene(636, 900, Density(1f), Dispatchers.Swing) { App(state, logo) { emptyList() } }
+            val narrow = ImageComposeScene(636, 900, Density(1f), Dispatchers.Swing) { App(state, logo, onPickFiles = {}) { StremioSetup(state.controller.settings) } }
             repeat(40) { runBlocking(Dispatchers.Swing) { narrow.render(System.nanoTime()) }; Thread.sleep(40) }
             runBlocking(Dispatchers.Swing) { narrow.save("7-narrow") }
+            val phone = ImageComposeScene(411, 860, Density(1f), Dispatchers.Swing) { App(state, logo, onPickFiles = {}) { StremioSetup(state.controller.settings) } }
+            repeat(40) { runBlocking(Dispatchers.Swing) { phone.render(System.nanoTime()) }; Thread.sleep(40) }
+            runBlocking(Dispatchers.Swing) { phone.save("8-phone") }
         } finally {
             state.controller.close(); scope.cancel()
         }

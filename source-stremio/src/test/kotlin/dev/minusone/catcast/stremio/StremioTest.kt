@@ -111,6 +111,11 @@ class StremioTest {
         assertNull(StremioSource.language("xq"))
     }
 
+    @Test fun `corrects the scheme Stremio for Android gives its own server`() = runBlocking {
+        val hash = "0".repeat(40)
+        assertEquals("http://127.0.0.1:11470/$hash/0", source.identify("https://127.0.0.1:11470/$hash/0").uri)
+    }
+
     @Test fun `leaves other links alone`() = runBlocking {
         assertNull(source.open("https://www.youtube.com/watch?v=x"))
         assertNull(source.open("/tmp/film.mp4"))

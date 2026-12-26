@@ -1,4 +1,4 @@
-package dev.minusone.catcast.desktop
+package dev.minusone.catcast.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -92,8 +92,15 @@ fun PlayerBar(state: AppState, compact: Boolean) {
     }
 }
 
+internal fun playingDetail(media: CastMedia?, loading: Boolean): String = when {
+    loading -> "Opening on the TV…"
+    media?.state == PlayerState.BUFFERING -> "Buffering…"
+    // What the TV really shows, which can be less than the quality asked for.
+    else -> listOfNotNull(media?.height?.let { "${it}p" }, media?.subtitle?.ifEmpty { null }).joinToString("  ·  ")
+}
+
 @Composable
-private fun NowPlaying(state: AppState, status: CastStatus, media: CastMedia?, loading: Boolean, modifier: Modifier) {
+internal fun NowPlaying(state: AppState, status: CastStatus, media: CastMedia?, loading: Boolean, modifier: Modifier) {
     val queue by state.controller.queue.collectAsState()
     val entry = queue.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -106,12 +113,7 @@ private fun NowPlaying(state: AppState, status: CastStatus, media: CastMedia?, l
                 title ?: "Nothing playing", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
                 color = if (title == null) muted else MaterialTheme.colorScheme.onSurface,
             )
-            val detail = when {
-                loading -> "Opening on the TV…"
-                media?.state == PlayerState.BUFFERING -> "Buffering…"
-                // What the TV really shows, which can be less than the quality asked for.
-                else -> listOfNotNull(media?.height?.let { "${it}p" }, media?.subtitle?.ifEmpty { null }).joinToString("  ·  ")
-            }
+            val detail = playingDetail(media, loading)
             if (detail.isNotEmpty()) Text(
                 detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                 color = if (loading || media?.state == PlayerState.BUFFERING) CatYellow else muted,
@@ -121,23 +123,28 @@ private fun NowPlaying(state: AppState, status: CastStatus, media: CastMedia?, l
 }
 
 @Composable
-private fun Transport(state: AppState, status: CastStatus, media: CastMedia?, loading: Boolean, modifier: Modifier = Modifier) {
+internal fun Transport(state: AppState, status: CastStatus, media: CastMedia?, loading: Boolean, modifier: Modifier = Modifier) {
     val c = state.controller
     val queue by c.queue.collectAsState()
     Row(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         IconButton({ c.previous() }, enabled = queue.hasPrevious) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
-        FilledIconButton({ c.togglePlay() }, Modifier.size(42.dp), enabled = media != null && !loading) {
-            if (loading || media?.state == PlayerState.BUFFERING) CircularProgressIndicator(Modifier.size(20.dp), color = CatYellow, strokeWidth = 2.dp)
-            else if (media?.state == PlayerState.PLAYING) Icon(Icons.Rounded.Pause, "Pause")
-            else Icon(Icons.Rounded.PlayArrow, "Play")
-        }
+        PlayPause(state, media, loading)
         IconButton({ c.next() }, enabled = queue.hasNext) { Icon(Icons.Rounded.SkipNext, "Next") }
         IconButton({ c.stop() }, enabled = status.appId != null || loading) { Icon(Icons.Rounded.Stop, "Stop and clear the TV") }
     }
 }
 
 @Composable
-private fun Volume(state: AppState, status: CastStatus, modifier: Modifier = Modifier) {
+internal fun PlayPause(state: AppState, media: CastMedia?, loading: Boolean) {
+    FilledIconButton({ state.controller.togglePlay() }, Modifier.size(42.dp), enabled = media != null && !loading) {
+        if (loading || media?.state == PlayerState.BUFFERING) CircularProgressIndicator(Modifier.size(20.dp), color = CatYellow, strokeWidth = 2.dp)
+        else if (media?.state == PlayerState.PLAYING) Icon(Icons.Rounded.Pause, "Pause")
+        else Icon(Icons.Rounded.PlayArrow, "Play")
+    }
+}
+
+@Composable
+internal fun Volume(state: AppState, status: CastStatus, modifier: Modifier = Modifier, wide: Boolean = false) {
     val c = state.controller
     var drag by remember { mutableStateOf<Float?>(null) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -146,14 +153,14 @@ private fun Volume(state: AppState, status: CastStatus, modifier: Modifier = Mod
         }
         ThinSlider(
             drag ?: status.volume.toFloat(), { drag = it }, { drag?.let { c.setVolume(it.toDouble()) }; drag = null },
-            Modifier.width(88.dp), enabled = status.connected,
+            if (wide) Modifier.weight(1f) else Modifier.width(88.dp), enabled = status.connected,
         )
     }
 }
 
 /** Quality, subtitles and the queue. */
 @Composable
-private fun Options(state: AppState) {
+internal fun Options(state: AppState, withQueue: Boolean = true) {
     val c = state.controller
     val quality by c.quality.collectAsState()
     val subtitles by c.subtitles.collectAsState()
@@ -161,7 +168,7 @@ private fun Options(state: AppState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         QualityMenu(quality, c::setQuality)
         if (subtitles.isNotEmpty()) SubtitleMenu(subtitles, subtitle) { c.setSubtitle(it) }
-        IconButton({ state.showQueue = !state.showQueue }) {
+        if (withQueue) IconButton({ state.showQueue = !state.showQueue }) {
             Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = if (state.showQueue) CatBlue else MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -187,7 +194,7 @@ private fun SubtitleMenu(subtitles: List<Subtitle>, current: Int?, onPick: (Int?
 }
 
 @Composable
-private fun SeekBar(media: CastMedia?, onSeek: (Double) -> Unit) {
+internal fun SeekBar(media: CastMedia?, onSeek: (Double) -> Unit) {
     // The Chromecast reports its position only now and then; count along in between.
     var now by remember { mutableStateOf(0.0) }
     var drag by remember { mutableStateOf<Float?>(null) }

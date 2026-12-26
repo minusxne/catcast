@@ -6,6 +6,9 @@ plugins {
     id("org.jetbrains.compose")
 }
 
+// The interface is plain Compose code that the Android app compiles too.
+kotlin.sourceSets.main { kotlin.srcDir("../ui/src") }
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":source-newpipe"))

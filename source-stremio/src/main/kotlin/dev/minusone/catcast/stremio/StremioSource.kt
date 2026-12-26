@@ -45,8 +45,15 @@ class StremioSource(
     private class Details(val fileName: String, val film: Film?)
     private val known = ConcurrentHashMap<String, Details>()
 
-    override suspend fun open(link: String): MediaEntry? = withContext(Dispatchers.IO) {
-        val address = playlistFile(link)?.let(::firstAddress) ?: link.takeIf { it.isTorrentStream() } ?: return@withContext null
+    override suspend fun open(link: String): MediaEntry? {
+        val address = playlistFile(link)?.let(::firstAddress) ?: link.takeIf { it.isTorrentStream() } ?: return null
+        return identify(address)
+    }
+
+    /** The film behind a stream's [link], for streams known to come from Stremio. */
+    suspend fun identify(link: String): MediaEntry = withContext(Dispatchers.IO) {
+        // Stremio for Android says https for everything, but its own server on the phone only speaks http.
+        val address = if (link.startsWith("https://127.0.0.1")) "http" + link.removePrefix("https") else link
         val url = address.toHttpUrlOrNull() ?: throw IOException("Stremio sent something that isn't a web stream")
         val fileName = fileName(url)
         val release = ReleaseName.parse(fileName)

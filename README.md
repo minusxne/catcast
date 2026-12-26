@@ -2,18 +2,34 @@
 
 # catcast
 
-Cast to a Chromecast and control it, without Google Home. A native Linux app; Android is next.
+Cast to a Chromecast and control it, without Google Home. Native apps for Linux and Android.
 
 - **NewPipe**: search and cast YouTube, YouTube Music and SoundCloud with
   [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). No account, no ads.
 - **Stremio**: pick a stream in the Stremio app and it plays on the TV, with its poster and subtitles.
-- **Files**: videos, music and pictures from this computer, played one after another.
+- **Files**: your own videos, music and pictures, played one after another.
 - **Link**: a YouTube or SoundCloud page, or the address of a media file.
-- **Conversion**: HEVC, HDR, Dolby and DTS sound and other things an old Chromecast can't play are
+- **Conversion** (Linux): HEVC, HDR, Dolby and DTS sound and other things an old Chromecast can't play are
   converted while they play, if ffmpeg is installed. What it can play is passed on untouched.
 - **Remote control**: play, pause, seek, volume, stop. Also works on what a phone or another app started.
 
-## Install
+## Android
+
+Download the APK from [Releases](https://github.com/minusxne/catcast/releases) and open it on the phone.
+Android 10 or newer.
+
+- **Share** a YouTube or SoundCloud page, or files from the gallery, to catcast to play them on the TV.
+- The TV shows up as a player in the notifications and on the lock screen, and the volume keys control it.
+- Playing goes on with the screen off. The phone has to stay on the same Wi-Fi, because the TV streams from it.
+
+For Stremio: Settings, Player, *Play in external player*, then *Allow Choosing*, and choose catcast when Android
+asks. The phone can't convert video, so pick streams with H.264 (x264) and AAC sound, up to 1080p.
+
+To build it, put the Android SDK's path in `local.properties` (`sdk.dir=...`) or `ANDROID_HOME`, then
+`./gradlew :android:assembleRelease`. It is signed with `~/.android/debug.keystore`; an update only installs
+over a build signed with the same key.
+
+## Linux
 
 ```
 ./install.sh            # build and install for the current user, no root
@@ -55,7 +71,9 @@ YouTube, files, links ──► Source ──► CastController ──► MediaS
 | `core` | Cast v2 client, mDNS discovery, media server, queue, and the `Source` interface. Plain JVM, for Android too. |
 | `source-newpipe` | YouTube, YouTube Music and SoundCloud. |
 | `source-stremio` | Streams handed over by Stremio, with names, posters and subtitles. |
-| `desktop` | The Compose window. |
+| `ui` | The interface, shared by both apps. |
+| `desktop` | The Linux app: window, file dialog, single instance. |
+| `android` | The Android app: sharing, playback service, notification. |
 
 YouTube serves video and audio as separate files, on addresses that only work from the network address
 that asked for them. So catcast relays both and gives the Chromecast a DASH manifest that joins them.
@@ -69,7 +87,7 @@ encoded on the CPU: 4K HDR to 1080p ran at twice playback speed on 16 threads.
 ### Adding a source
 
 Implement `Source` (or `SearchableSource`, which gets a search page for free) in a new module and add it
-to `createController` in `desktop/.../Main.kt`. `resolve()` answers with the stream in one of three shapes: one
+to `createController` in `desktop/.../Main.kt` and to `android/.../CatcastApp.kt`. `resolve()` answers with the stream in one of three shapes: one
 file, separate video and audio, or an HLS playlist.
 
 ## Tests
@@ -84,7 +102,7 @@ With `-Plive=true` the desktop tests also draw the window into `desktop/build/sn
 
 ## Not yet
 
-- Android app
+- Conversion on Android
 - Navidrome and other sources; playlists and channels from YouTube
 - Choosing between sound tracks
 - YouTube live streams

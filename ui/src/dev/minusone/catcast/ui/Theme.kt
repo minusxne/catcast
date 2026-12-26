@@ -1,4 +1,4 @@
-package dev.minusone.catcast.desktop
+package dev.minusone.catcast.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -17,6 +17,7 @@ val CatYellow = Color(0xFFFBBC04)
 private val colors = darkColorScheme(
     primary = CatBlue,
     onPrimary = Color(0xFF0B1B33),
+    secondary = CatBlue,
     secondaryContainer = Color(0xFF26324A),
     onSecondaryContainer = Color(0xFFD6E3FF),
     background = Color(0xFF111214),
