@@ -6,8 +6,11 @@ Cast to a Chromecast and control it, without Google Home. A native Linux app; An
 
 - **NewPipe**: search and cast YouTube, YouTube Music and SoundCloud with
   [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor). No account, no ads.
+- **Stremio**: pick a stream in the Stremio app and it plays on the TV, with its poster and subtitles.
 - **Files**: videos, music and pictures from this computer, played one after another.
 - **Link**: a YouTube or SoundCloud page, or the address of a media file.
+- **Conversion**: HEVC, HDR, Dolby and DTS sound and other things an old Chromecast can't play are
+  converted while they play, if ffmpeg is installed. What it can play is passed on untouched.
 - **Remote control**: play, pause, seek, volume, stop. Also works on what a phone or another app started.
 
 ## Install
@@ -26,6 +29,17 @@ catcast film.mp4 song.mp3                       # open with these files listed
 catcast "https://www.youtube.com/watch?v=..."   # cast a link right away
 ```
 
+### Stremio
+
+1. In catcast, open the Stremio page and switch on *Let catcast open playlists*.
+2. In Stremio: Settings, Player, *Play in external player*, then *M3U Playlist*.
+3. Pick a stream. Keep Stremio open while watching, because torrents come through it.
+
+Stremio only passes on the stream's address. catcast works out the film from the file name, then gets the
+poster from Stremio's Cinemeta catalogue and subtitles from its OpenSubtitles addon.
+
+### Good to know
+
 It reconnects to the last Chromecast by itself. If yours isn't found, use *Connect by address*.
 The app has to stay open while something plays, because the Chromecast streams from it.
 
@@ -40,12 +54,17 @@ YouTube, files, links ──► Source ──► CastController ──► MediaS
 |---|---|
 | `core` | Cast v2 client, mDNS discovery, media server, queue, and the `Source` interface. Plain JVM, for Android too. |
 | `source-newpipe` | YouTube, YouTube Music and SoundCloud. |
+| `source-stremio` | Streams handed over by Stremio, with names, posters and subtitles. |
 | `desktop` | The Compose window. |
 
 YouTube serves video and audio as separate files, on addresses that only work from the network address
 that asked for them. So catcast relays both and gives the Chromecast a DASH manifest that joins them.
 It sticks to H.264 and AAC, up to 1080p30 or 720p60, which every Chromecast since the first (2013) plays.
 Only the quality you pick is offered; the player shows the resolution the TV is really getting.
+
+Converted streams are made on the fly and have no end to jump to, so seeking starts a new conversion from
+there. If only the sound is a problem, the video is copied as it is, which costs next to nothing. Video is
+encoded on the CPU: 4K HDR to 1080p ran at twice playback speed on 16 threads.
 
 ### Adding a source
 
@@ -57,7 +76,7 @@ file, separate video and audio, or an HLS playlist.
 
 ```
 ./gradlew test                                            # offline
-./gradlew test -Plive=true                                # also against the real YouTube and SoundCloud
+./gradlew test -Plive=true                                # also against the real YouTube, SoundCloud and Stremio services
 ./gradlew test --max-workers=1 -Pcast=<ip> -Pclips=<dir>  # also on a real, idle Chromecast (muted)
 ```
 
@@ -66,10 +85,10 @@ With `-Plive=true` the desktop tests also draw the window into `desktop/build/sn
 ## Not yet
 
 - Android app
-- Stremio, Navidrome and other sources; playlists and channels from YouTube
-- Live streams
-- Converting files the Chromecast can't play (HEVC, AC-3 sound and so on)
-- Subtitles
+- Navidrome and other sources; playlists and channels from YouTube
+- Choosing between sound tracks
+- YouTube live streams
+- Subtitles for local files, and those inside a video file
 
 ## Licence
 

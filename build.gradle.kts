@@ -13,6 +13,6 @@ subprojects {
     tasks.withType<Test>().configureEach {
         testLogging.showStandardStreams = true
         // live tests (real YouTube, real Chromecast) only when asked: -Plive=true -Pcast=<ip> -Pclips=<dir>
-        listOf("live", "cast", "clips").forEach { k -> providers.gradleProperty(k).orNull?.let { systemProperty(k, it) } }
+        listOf("live", "cast", "clips", "stream").forEach { k -> providers.gradleProperty(k).orNull?.let { systemProperty(k, it) } }
     }
 }

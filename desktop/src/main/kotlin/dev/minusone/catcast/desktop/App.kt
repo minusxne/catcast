@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,7 @@ import dev.minusone.catcast.media.LocalFiles
 import dev.minusone.catcast.media.SearchableSource
 import dev.minusone.catcast.media.Source
 import dev.minusone.catcast.media.WebLinks
+import dev.minusone.catcast.stremio.StremioSource
 import java.io.File
 import java.net.URI
 
@@ -89,6 +91,7 @@ fun App(state: AppState, logo: Painter, pickFiles: () -> List<File>) = CatcastTh
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         when (val page = state.page) {
                             is SearchableSource -> SearchPage(state, page)
+                            is StremioSource -> StremioPage(state, page)
                             is LocalFiles -> FilesPage(state) { state.addFiles(pickFiles()) }
                             else -> LinkPage(state)
                         }
@@ -96,7 +99,8 @@ fun App(state: AppState, logo: Painter, pickFiles: () -> List<File>) = CatcastTh
                     AnimatedVisibility(state.showQueue) { QueuePanel(state) }
                 }
                 ErrorBar(state)
-                PlayerBar(state, compact)
+                // Its row of controls needs more room than the pages do.
+                PlayerBar(state, compact = this@BoxWithConstraints.maxWidth < 1060.dp)
             }
         }
     }
@@ -122,6 +126,7 @@ private fun Sidebar(state: AppState, logo: Painter, compact: Boolean) {
 
 private fun Source.icon(): ImageVector = when (this) {
     is SearchableSource -> Icons.Rounded.Search
+    is StremioSource -> Icons.Rounded.LiveTv
     is LocalFiles -> Icons.Rounded.Folder
     is WebLinks -> Icons.Rounded.Link
     else -> Icons.Rounded.Extension

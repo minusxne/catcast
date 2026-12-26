@@ -17,4 +17,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "catcast"
-include(":core", ":source-newpipe", ":desktop")
+include(":core", ":source-newpipe", ":source-stremio", ":desktop")

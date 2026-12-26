@@ -71,7 +71,7 @@ class MediaServer(private val address: InetAddress) : Closeable {
         body.use {
             val extra = buildList {
                 add("Content-Type" to resource.mime)
-                add("Accept-Ranges" to "bytes")
+                if (body.length >= 0) add("Accept-Ranges" to "bytes")
                 if (body.length >= 0) add("Content-Length" to "${body.length}")
                 if (body.partial) add("Content-Range" to "bytes ${body.first}-${body.last}/${if (body.total >= 0) body.total else "*"}")
             }
@@ -84,7 +84,12 @@ class MediaServer(private val address: InetAddress) : Closeable {
         val buffer = ByteArray(64 * 1024)
         var left = if (body.length >= 0) body.length else Long.MAX_VALUE
         while (left > 0) {
-            val n = body.stream.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            val n = try {
+                body.stream.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            } catch (e: IOException) {
+                lastError = e.message
+                throw e
+            }
             if (n < 0) break
             write(buffer, 0, n)
             left -= n

@@ -37,10 +37,15 @@ class Body(val stream: InputStream, val first: Long, val last: Long, val total: 
 /** Bytes the media server can hand to the Chromecast. Android will add one for content:// URIs. */
 interface Resource {
     val mime: String
+
+    /** Where a program on this machine can read the same thing directly: a path or plain URL. */
+    val origin: String? get() = null
     fun open(range: ByteRange?): Body
 }
 
 class FileResource(private val file: File, override val mime: String) : Resource {
+    override val origin: String get() = file.absolutePath
+
     override fun open(range: ByteRange?): Body {
         val total = file.length()
         val first = when {
@@ -72,6 +77,8 @@ class HttpResource(
     override val mime: String,
     private val headers: Map<String, String> = emptyMap(),
 ) : Resource {
+    override val origin get() = url.takeIf { headers.isEmpty() }
+
     override fun open(range: ByteRange?): Body {
         val request = Request.Builder().url(url).header("Accept-Encoding", "identity")
         headers.forEach { (k, v) -> request.header(k, v) }

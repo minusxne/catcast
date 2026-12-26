@@ -13,9 +13,17 @@ class Settings(private val file: File) {
         set(value) = put("lastHost", value)
 
     var quality: Quality
-        // 720p is what a first-generation Chromecast on ordinary Wi-Fi plays without stalling.
-        get() = Quality.entries.find { it.name == values.getProperty("quality") } ?: Quality.P720
+        get() = Quality.entries.find { it.name == values.getProperty("quality") } ?: Quality.P1080
         set(value) = put("quality", value.name)
+
+    /** Language of the subtitles picked last; null means none. */
+    var subtitles: String?
+        get() = values.getProperty("subtitles")
+        set(value) = put("subtitles", value)
+
+    /** For whatever the user interface wants to keep. */
+    operator fun get(key: String): String? = values.getProperty(key)
+    operator fun set(key: String, value: String?) = put(key, value)
 
     @Synchronized
     private fun put(key: String, value: String?) {

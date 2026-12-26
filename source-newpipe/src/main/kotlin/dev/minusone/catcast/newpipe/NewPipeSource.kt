@@ -77,7 +77,7 @@ class NewPipeSource(private val http: OkHttpClient) : SearchableSource {
         if (info.streamType.isLive()) throw IOException("Live streams aren't supported yet")
         val audio = info.audioStreams.filter(::isPlainFile)
         if (entry.kind == MediaKind.AUDIO || quality == Quality.AUDIO) {
-            pickAudio(audio)?.let { return@io Playable.Single(resource(it)) }
+            pickAudio(audio)?.let { return@io Playable.Single(resource(it), safe = true) }
             // SoundCloud has only playlists, open to any player.
             val hls = pickAudio(info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.HLS })
                 ?: throw IOException("No audio the Chromecast can play")
@@ -91,7 +91,7 @@ class NewPipeSource(private val http: OkHttpClient) : SearchableSource {
         }
         val combined = info.videoStreams.filter(::isPlainFile).filter { it.format?.mimeType == "video/mp4" }
         val best = combined.filter { it.height() <= quality.maxHeight }.maxByOrNull { it.height() } ?: combined.minByOrNull { it.height() }
-        Playable.Single(resource(best ?: throw IOException("No video the Chromecast can play")))
+        Playable.Single(resource(best ?: throw IOException("No video the Chromecast can play")), safe = true)
     }
 
     /**

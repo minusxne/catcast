@@ -7,6 +7,10 @@ import dev.minusone.catcast.cast.CastStatus
 import dev.minusone.catcast.cast.Discovery
 import dev.minusone.catcast.cast.LoadRequest
 import dev.minusone.catcast.cast.PlayerState
+import dev.minusone.catcast.cast.TextTrack
+import dev.minusone.catcast.media.CachedResource
+import dev.minusone.catcast.media.Conversion
+import dev.minusone.catcast.media.Converter
 import dev.minusone.catcast.media.DashManifest
 import dev.minusone.catcast.media.LocalFiles
 import dev.minusone.catcast.media.MediaEntry
@@ -14,11 +18,16 @@ import dev.minusone.catcast.media.MediaKind
 import dev.minusone.catcast.media.Playable
 import dev.minusone.catcast.media.Quality
 import dev.minusone.catcast.media.Source
+import dev.minusone.catcast.media.Subtitle
+import dev.minusone.catcast.media.VttResource
 import dev.minusone.catcast.server.MediaServer
 import dev.minusone.catcast.server.TextResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +35,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import java.util.Locale
 
 data class Queue(val entries: List<MediaEntry> = emptyList(), val index: Int = 0) {
     val current get() = entries.getOrNull(index)
@@ -40,9 +51,11 @@ data class Queue(val entries: List<MediaEntry> = emptyList(), val index: Int = 0
  */
 class CastController(
     val sources: List<Source>,
-    private val settings: Settings,
+    val settings: Settings,
     private val http: OkHttpClient,
     private val scope: CoroutineScope,
+    /** Without one, only formats the Chromecast knows will play. */
+    private val converter: Converter? = null,
 ) {
     private val discovery = Discovery(scope)
     val devices: StateFlow<List<CastDevice>> = discovery.devices
@@ -69,6 +82,25 @@ class CastController(
 
     private val _quality = MutableStateFlow(settings.quality)
     val quality: StateFlow<Quality> = _quality.asStateFlow()
+
+    private val _subtitles = MutableStateFlow<List<Subtitle>>(emptyList())
+    /** What can be chosen for the current entry. */
+    val subtitles: StateFlow<List<Subtitle>> = _subtitles.asStateFlow()
+
+    private val _subtitle = MutableStateFlow<Int?>(null)
+    /** The one showing, as an index into [subtitles]. */
+    val subtitle: StateFlow<Int?> = _subtitle.asStateFlow()
+
+    /** A converted stream has its own clock starting at zero: where that zero is, for one media session. */
+    private class Converted(val session: Int, val offset: Double, val duration: Double?)
+    @Volatile private var converted: Converted? = null
+
+    /** What was found out about the entry playing, kept because seeking and changing subtitles reopen it. */
+    private class Prepared(val entry: MediaEntry, val quality: Quality, val playable: Playable, val conversion: Conversion?, val subtitles: List<Subtitle>)
+    @Volatile private var prepared: Prepared? = null
+
+    /** The [subtitles] the TV has loaded; it can switch among these at once. */
+    @Volatile private var loadedSubtitles: List<Int> = emptyList()
 
     private class Connection(val client: CastClient, val server: MediaServer, val watcher: Job)
     private var connection: Connection? = null
@@ -114,7 +146,7 @@ class CastController(
             _device.value = device
             val watcher = scope.launch {
                 client.status.collect { status ->
-                    _status.value = status
+                    _status.value = realTime(status)
                     onStatus(status)
                 }
             }
@@ -132,6 +164,13 @@ class CastController(
         connection = null
         _device.value = null
         _status.value = CastStatus()
+    }
+
+    /** Translates the position within a converted stream to the position in the film. */
+    private fun realTime(status: CastStatus): CastStatus {
+        val media = status.media ?: return status
+        val c = converted?.takeIf { it.session == media.sessionId } ?: return status
+        return status.copy(media = media.copy(position = media.position + c.offset, duration = c.duration))
     }
 
     private fun onStatus(status: CastStatus) {
@@ -152,10 +191,14 @@ class CastController(
 
     // ---- playing ----
 
-    /** Plays whatever is behind [link], using the first source that recognises it. */
-    suspend fun playLink(link: String) = attempt {
-        val entry = sources.firstNotNullOfOrNull { it.open(link.trim()) } ?: throw CastException("Nothing playable behind that link")
-        play(listOf(entry))
+    /** Plays whatever is behind [link], using the first source that recognises it. Returns what it was. */
+    suspend fun playLink(link: String): MediaEntry? {
+        var entry: MediaEntry? = null
+        attempt {
+            entry = sources.firstNotNullOfOrNull { it.open(link.trim()) } ?: throw CastException("Nothing playable behind that link")
+        }
+        entry?.let { play(listOf(it)) }
+        return entry
     }
 
     fun play(entries: List<MediaEntry>, index: Int = 0) {
@@ -181,33 +224,70 @@ class CastController(
         if (quality == _quality.value) return
         _quality.value = quality
         settings.quality = quality
-        // Reopen what's playing at the same spot; files have only the one quality.
+        // Reopen what's playing at the same spot; without a converter files have only the one quality.
         val entry = _queue.value.current ?: return
         val media = _status.value.media ?: return
-        if (entry.sourceId != LocalFiles.ID && media.state != PlayerState.IDLE) playCurrent(media.positionNow())
+        if ((converter != null || entry.sourceId != LocalFiles.ID) && entry.kind != MediaKind.IMAGE && media.state != PlayerState.IDLE) playCurrent(media.positionNow())
     }
 
-    private fun playCurrent(startAt: Double = 0.0) {
-        val entry = _queue.value.current ?: return
+    private fun playCurrent(startAt: Double = 0.0): Job? {
+        val entry = _queue.value.current ?: return null
         val target = connection
         if (target == null) {
             _error.value = "Pick a Chromecast first"
-            return
+            return null
         }
         playJob?.cancel()
-        playJob = scope.launch {
+        return scope.launch(start = CoroutineStart.LAZY) {
             _loading.value = true
             try {
                 attempt {
-                    val source = sources.first { it.id == entry.sourceId }
-                    val playable = source.resolve(entry, _quality.value)
-                    target.server.clear()
-                    target.client.load(request(target.server, entry, playable, startAt))
+                    val media = prepare(target.server, entry, reuse = startAt > 0)
+                    val conversion = media.conversion
+                    val offset = if (conversion != null) startAt else 0.0
+                    val chosen = media.subtitles.indexOfFirst { it.language == settings.subtitles }.takeIf { it >= 0 }
+                    // The TV downloads every track it is told about, so mention only the likely ones.
+                    val likely = setOf(settings.subtitles, Locale.getDefault().language, "en")
+                    val offered = media.subtitles.indices.filter { media.subtitles[it].language in likely }
+                    _subtitles.value = media.subtitles
+                    _subtitle.value = chosen
+                    loadedSubtitles = offered
+                    target.client.load(
+                        request(target.server, entry, conversion?.let { Playable.Single(it.from(offset)) } ?: media.playable, startAt - offset).copy(
+                            subtitles = offered.map { i ->
+                                val s = media.subtitles[i]
+                                TextTrack(target.server.publish(VttResource(s.resource, offset)), s.label, s.language)
+                            },
+                            activeSubtitle = chosen?.let(offered::indexOf),
+                        ),
+                    )
+                    val session = target.client.status.value.media?.sessionId
+                    converted = if (conversion != null && session != null) Converted(session, offset, conversion.durationSec) else null
+                    _status.value = realTime(target.client.status.value)
                 }
             } finally {
                 // A newer play() owns the flag once it has replaced this job.
                 if (playJob === coroutineContext[Job]) _loading.value = false
             }
+        }.also { playJob = it; it.start() }
+    }
+
+    private suspend fun prepare(server: MediaServer, entry: MediaEntry, reuse: Boolean): Prepared = coroutineScope {
+        val quality = _quality.value
+        val before = prepared?.takeIf { reuse && it.entry == entry }
+        server.clear()
+        if (before?.quality == quality) return@coroutineScope before
+        val source = sources.first { it.id == entry.sourceId }
+        val subtitles = async {
+            before?.subtitles ?: withTimeoutOrNull(8_000) { runCatching { source.subtitles(entry) }.getOrNull() }.orEmpty()
+                .map { it.copy(resource = CachedResource(it.resource)) }
+        }
+        val playable = source.resolve(entry, quality)
+        val conversion = (playable as? Playable.Single)?.takeUnless { it.safe || entry.kind == MediaKind.IMAGE }
+            ?.let { converter?.inspect(it.resource.origin ?: server.publish(it.resource), quality) }
+        Prepared(entry, quality, playable, conversion, subtitles.await()).also {
+            // Converting through our own server's address only works until that address is cleared.
+            prepared = it.takeIf { conversion == null || playable.resource.origin != null }
         }
     }
 
@@ -228,7 +308,20 @@ class CastController(
     // ---- remote control ----
 
     fun togglePlay() = command { if (_status.value.media?.state == PlayerState.PAUSED) it.play() else it.pause() }
-    fun seek(seconds: Double) = command { it.seek(seconds) }
+    fun seek(seconds: Double): Job? {
+        // A stream being converted can't jump; start converting from there instead.
+        val restart = converted != null && converted?.session == _status.value.media?.sessionId
+        return if (restart) playCurrent(seconds) else command { it.seek(seconds) }
+    }
+
+    /** Shows entry [index] of [subtitles], or none, and remembers the language for next time. */
+    fun setSubtitle(index: Int?): Job {
+        settings.subtitles = index?.let { _subtitles.value.getOrNull(it)?.language }
+        _subtitle.value = index
+        val track = index?.let(loadedSubtitles::indexOf)
+        if (track == -1) playCurrent(_status.value.media?.positionNow() ?: 0.0)?.let { return it }
+        return command { it.setSubtitle(track) }
+    }
     fun setVolume(level: Double) = command { it.setVolume(level) }
     fun toggleMute() = command { it.setMuted(!_status.value.muted) }
 
@@ -237,6 +330,7 @@ class CastController(
         playJob?.cancel()
         _loading.value = false
         _queue.value = Queue()
+        _subtitles.value = emptyList()
         return command { it.stopApp() }
     }
 
@@ -246,10 +340,10 @@ class CastController(
         connection?.let { attempt { block(it.client) } }
     }
 
-    private suspend fun attempt(block: suspend () -> Unit) {
+    private suspend fun attempt(block: suspend CoroutineScope.() -> Unit) {
         try {
             _error.value = null
-            block()
+            coroutineScope { block() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

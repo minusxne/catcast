@@ -11,24 +11,28 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.minusone.catcast.CastController
 import dev.minusone.catcast.Settings
+import dev.minusone.catcast.media.FfmpegConverter
 import dev.minusone.catcast.media.LocalFiles
 import dev.minusone.catcast.media.WebLinks
 import dev.minusone.catcast.newpipe.NewPipeSource
+import dev.minusone.catcast.stremio.StremioSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.swing.Swing
 import okhttp3.OkHttpClient
 import java.awt.Dimension
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Every source the app knows. New ones (Stremio, Navidrome, ...) are added here. */
+/** Every source the app knows. New ones are added here. */
 fun createController(scope: CoroutineScope, settings: File): CastController {
     val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build()
     // Order matters for pasted links: WebLinks accepts any URL, so it goes last.
-    return CastController(listOf(NewPipeSource(http), LocalFiles(), WebLinks(http)), Settings(settings), http, scope)
+    return CastController(
+        listOf(NewPipeSource(http), StremioSource(http), LocalFiles(), WebLinks(http)), Settings(settings), http, scope, FfmpegConverter.find(),
+    )
 }
 
 private fun settingsFile(): File {
@@ -41,19 +45,15 @@ fun loadLogo(): Painter = object {}.javaClass.getResourceAsStream("/catcast.svg"
 }
 
 fun main(args: Array<String>) {
+    val given = args.map(Instance::absolute)
+    if (Instance.handOver(given)) return
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val controller = createController(scope, settingsFile())
     controller.start()
     val state = AppState(controller)
-    // `catcast video.mp4` (also "Open with" in a file manager) lists files; `catcast <link>` casts it once connected.
-    val (links, files) = args.partition { it.isLink() }
-    state.addFiles(files.map { File(it) })
-    links.firstOrNull()?.let { link ->
-        scope.launch {
-            controller.status.first { it.connected }
-            controller.playLink(link)
-        }
-    }
+    state.receive(given, scope)
+    Instance.listen { more -> scope.launch(Dispatchers.Swing) { state.receive(more, scope) } }
 
     application {
         val logo = remember { loadLogo() }

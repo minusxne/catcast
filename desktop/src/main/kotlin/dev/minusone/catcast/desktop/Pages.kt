@@ -132,7 +132,7 @@ fun SearchPage(state: AppState, source: SearchableSource) {
 @Composable
 fun FilesPage(state: AppState, onPick: () -> Unit) {
     if (state.files.isEmpty()) {
-        Hint("Cast files from this computer", "Drop videos, music or pictures here, or choose them. MP4 with H.264 works on every Chromecast.") {
+        Hint("Cast files from this computer", "Drop videos, music or pictures here, or choose them. What the Chromecast can't play is converted on the way.") {
             Button(onPick) { Text("Choose files") }
         }
         return
@@ -200,7 +200,7 @@ fun QueuePanel(state: AppState) {
 }
 
 @Composable
-private fun EntryRow(
+fun EntryRow(
     state: AppState,
     entry: MediaEntry,
     compact: Boolean = false,

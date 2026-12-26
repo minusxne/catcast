@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -82,7 +83,12 @@ data class LoadRequest(
     val startAt: Double = 0.0,
     /** For HLS only: the player assumes MPEG-TS segments unless told. */
     val hlsSegments: String? = null,
+    /** WebVTT tracks to choose from, and which one to start with. */
+    val subtitles: List<TextTrack> = emptyList(),
+    val activeSubtitle: Int? = null,
 )
+
+data class TextTrack(val url: String, val label: String, val language: String)
 
 /** One connection to one Chromecast: speaks Cast v2 and mirrors the device's state in [status]. */
 class CastClient(val device: CastDevice, private val scope: CoroutineScope) {
@@ -131,11 +137,22 @@ class CastClient(val device: CastDevice, private val scope: CoroutineScope) {
             put("sessionId", player.sessionId)
             put("autoplay", true)
             put("currentTime", media.startAt)
+            putJsonArray("activeTrackIds") { media.activeSubtitle?.let { add(FIRST_TEXT_TRACK + it) } }
             putJsonObject("media") {
                 put("contentId", media.url)
                 put("contentType", media.mime)
                 put("streamType", if (media.kind == MediaKind.IMAGE) "NONE" else "BUFFERED")
                 media.hlsSegments?.let { put("hlsSegmentFormat", it) }
+                if (media.subtitles.isNotEmpty()) putJsonArray("tracks") {
+                    media.subtitles.forEachIndexed { i, t ->
+                        addJsonObject {
+                            put("trackId", FIRST_TEXT_TRACK + i)
+                            put("type", "TEXT"); put("subtype", "SUBTITLES")
+                            put("trackContentId", t.url); put("trackContentType", "text/vtt")
+                            put("name", t.label); put("language", t.language)
+                        }
+                    }
+                }
                 putJsonObject("metadata") {
                     put("metadataType", when (media.kind) { MediaKind.AUDIO -> 3; MediaKind.IMAGE -> 4; MediaKind.VIDEO -> 0 })
                     put("title", media.title)
@@ -158,6 +175,11 @@ class CastClient(val device: CastDevice, private val scope: CoroutineScope) {
     suspend fun play() = mediaCommand("PLAY")
     suspend fun pause() = mediaCommand("PAUSE")
     suspend fun seek(seconds: Double) = mediaCommand("SEEK") { put("currentTime", seconds.coerceAtLeast(0.0)) }
+
+    /** Switches to a track of the last [LoadRequest], or null for none. */
+    suspend fun setSubtitle(index: Int?) = mediaCommand("EDIT_TRACKS_INFO") {
+        putJsonArray("activeTrackIds") { index?.let { add(FIRST_TEXT_TRACK + it) } }
+    }
 
     suspend fun setVolume(level: Double) = receiverVolume { put("level", level.coerceIn(0.0, 1.0)) }
     suspend fun setMuted(muted: Boolean) = receiverVolume { put("muted", muted) }
@@ -300,6 +322,9 @@ class CastClient(val device: CastDevice, private val scope: CoroutineScope) {
         /** Google's Default Media Receiver: plays any URL, needs no registration. */
         const val MEDIA_PLAYER = "CC1AD845"
         private const val IDLE_SCREEN = "E8C28D3C"
+
+        /** Clear of the numbers the player gives to tracks inside the media. */
+        private const val FIRST_TEXT_TRACK = 100
 
         private const val SENDER = "sender-catcast"
         private const val PLATFORM = "receiver-0"

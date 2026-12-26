@@ -89,7 +89,7 @@ class LiveTest {
             c.togglePlay().join(); delay(800)
             assertTrue(c.status.value.media?.state == PlayerState.PAUSED)
             c.togglePlay().join()
-            c.seek(120.0).join(); log("sought")
+            c.seek(120.0)!!.join(); log("sought")
             playsPast(124.0)
             c.play(listOf(MediaEntry(source.id, "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Song", kind = MediaKind.AUDIO)))
             delay(3000)

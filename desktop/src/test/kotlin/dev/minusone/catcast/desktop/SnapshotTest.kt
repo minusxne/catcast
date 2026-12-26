@@ -75,8 +75,7 @@ class SnapshotTest {
                 runBlocking { state.controller.stop().join(); state.controller.setVolume(volume).join() }
             } else println("player skipped: ${state.controller.status.value} ${state.controller.error.value}")
             state.showQueue = false
-            state.page = state.controller.sources[1]; step(700, "5-files")
-            state.page = state.controller.sources[2]; step(700, "6-link")
+            listOf("stremio", "files", "links").forEach { id -> state.page = state.controller.sources.first { it.id == id }; step(900, "page-$id") }
             state.page = state.controller.sources.first()
             val narrow = ImageComposeScene(636, 900, Density(1f), Dispatchers.Swing) { App(state, logo) { emptyList() } }
             repeat(40) { runBlocking(Dispatchers.Swing) { narrow.render(System.nanoTime()) }; Thread.sleep(40) }

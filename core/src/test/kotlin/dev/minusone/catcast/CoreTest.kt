@@ -2,6 +2,8 @@ package dev.minusone.catcast
 
 import dev.minusone.catcast.cast.CastMessage
 import dev.minusone.catcast.media.DashManifest
+import dev.minusone.catcast.media.FfmpegConverter
+import dev.minusone.catcast.media.VttResource
 import dev.minusone.catcast.media.LocalFiles
 import dev.minusone.catcast.media.MediaKind
 import dev.minusone.catcast.media.Playable
@@ -13,6 +15,8 @@ import dev.minusone.catcast.server.HttpResource
 import dev.minusone.catcast.server.MediaServer
 import dev.minusone.catcast.server.TextResource
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -113,6 +117,36 @@ class CoreTest {
         playable.resource.open(ByteRange(10, 19)).use { assertArrayEquals(bytes.copyOfRange(10, 20), it.stream.readBytes()) }
         assertNull(links.open(server.publish(TextResource("<html>", "text/html"))))
         assertNull(links.open("not a link"))
+    }
+
+    private fun plan(streams: String, format: String = "matroska,webm", quality: Quality = Quality.P1080, bitrate: Long = 5_000_000) =
+        FfmpegConverter.plan(
+            Json.parseToJsonElement("""{"streams":[$streams],"format":{"format_name":"$format","duration":"60.5","bit_rate":"$bitrate"}}""") as JsonObject, quality,
+        )
+    private val h264 = """{"index":0,"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p","level":40,"height":1080,"avg_frame_rate":"24000/1001"}"""
+    private val hevc = """{"index":0,"codec_type":"video","codec_name":"hevc","pix_fmt":"yuv420p10le","height":2160,"avg_frame_rate":"24/1","color_transfer":"smpte2084"}"""
+    private val aac = """{"index":1,"codec_type":"audio","codec_name":"aac","channels":2}"""
+    private val ac3 = """{"index":2,"codec_type":"audio","codec_name":"ac3","channels":6,"disposition":{"default":1}}"""
+
+    @Test fun `only what the Chromecast can't play is converted`() {
+        assertNull(plan("$h264,$aac"))
+        assertNull(plan(aac, "mp3"))
+        plan("$h264,$ac3")!!.let { assertEquals(true, it.copyVideo); assertEquals(false, it.copyAudio) }
+        plan("$hevc,$aac")!!.let { assertEquals(false, it.copyVideo); assertEquals(true, it.copyAudio); assertEquals(true, it.hdr); assertEquals(1080, it.height) }
+        // the default sound track isn't the first
+        assertEquals(2, plan("$h264,$aac,$ac3")!!.audio)
+        assertEquals(true, plan("$h264,$aac", "avi")!!.copyVideo)
+        assertEquals(720, plan("$h264,$aac", quality = Quality.P720)!!.height)
+        assertEquals(720, plan("${h264.replace("24000/1001", "60/1")},$aac")!!.height)
+        assertEquals(false, plan("$h264,$aac", bitrate = 30_000_000)!!.copyVideo)
+        assertNull(plan("$h264,$aac", quality = Quality.AUDIO)!!.video)
+    }
+
+    @Test fun `subtitles become WebVTT and can be moved`() {
+        val srt = "1\r\n00:00:01,500 --> 00:00:03,000\r\n{\\an8}<font color=\"red\">Bună</font>\r\n\r\n2\r\n01:00:10,000 --> 01:00:12,250\r\nA doua\r\n<i>linie</i>\r\n"
+        assertEquals("WEBVTT\n\n00:00:01.500 --> 00:00:03.000\nBună\n\n01:00:10.000 --> 01:00:12.250\nA doua\n<i>linie</i>\n\n", VttResource.toVtt(srt, 0.0))
+        assertEquals("WEBVTT\n\n00:00:09.000 --> 00:00:11.250\nA doua\n<i>linie</i>\n\n", VttResource.toVtt(srt, 3601.0))
+        assertEquals("şi", VttResource.decode("şi".toByteArray(charset("windows-1250"))))
     }
 
     @Test fun `settings persist`() {

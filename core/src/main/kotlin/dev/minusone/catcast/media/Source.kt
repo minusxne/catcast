@@ -24,8 +24,8 @@ enum class Quality(val label: String, val maxHeight: Int) {
 
 /** How to get the bytes of an entry. */
 sealed interface Playable {
-    /** One file with everything in it. */
-    data class Single(val resource: Resource) : Playable
+    /** One file with everything in it. [safe] when the source already made sure a Chromecast can play it. */
+    data class Single(val resource: Resource, val safe: Boolean = false) : Playable
 
     /** Video and audio as separate files, as YouTube serves them. */
     data class Split(val video: Track, val audio: Track, val durationSec: Double) : Playable
@@ -57,6 +57,9 @@ interface Source {
 
     /** The entry behind a pasted link, or null if the link isn't for this source. */
     suspend fun open(link: String): MediaEntry? = null
+
+    /** Subtitles to offer for [entry]. */
+    suspend fun subtitles(entry: MediaEntry): List<Subtitle> = emptyList()
 }
 
 interface SearchableSource : Source {

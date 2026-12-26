@@ -9,6 +9,7 @@ plugins {
 dependencies {
     implementation(project(":core"))
     implementation(project(":source-newpipe"))
+    implementation(project(":source-stremio"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")

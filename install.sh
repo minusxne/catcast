@@ -32,6 +32,8 @@ rm -rf "$app"
 cp -r desktop/build/compose/binaries/main/app/catcast "$app"
 ln -sf "$app/bin/catcast" "$bin"
 cp assets/catcast.svg "$icon"
+# No MimeType: a user-level entry that claims file types becomes their default app straight away.
+# Playlists are assigned from the Stremio page, when asked to.
 cat > "$entry" <<EOF
 [Desktop Entry]
 Type=Application
@@ -40,7 +42,6 @@ Comment=Cast to and control a Chromecast
 Exec="$app/bin/catcast" %F
 Icon=catcast
 Categories=AudioVideo;Player;
-MimeType=video/mp4;video/webm;video/x-matroska;audio/mpeg;audio/mp4;audio/flac;audio/ogg;image/jpeg;image/png;
 StartupWMClass=dev-minusone-catcast-desktop-MainKt
 EOF
 command -v update-desktop-database >/dev/null && update-desktop-database "$(dirname "$entry")" 2>/dev/null || true
