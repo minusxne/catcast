@@ -82,7 +82,8 @@ fun PlayerBar(state: AppState, compact: Boolean) {
                     val detail = when {
                         loading -> "Opening on the TV…"
                         media?.state == PlayerState.BUFFERING -> "Buffering…"
-                        else -> media?.subtitle.orEmpty()
+                        // What the TV really shows, which can be less than the quality asked for.
+                    else -> listOfNotNull(media?.height?.let { "${it}p" }, media?.subtitle?.ifEmpty { null }).joinToString("  ·  ")
                     }
                     if (detail.isNotEmpty()) Text(
                         detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,

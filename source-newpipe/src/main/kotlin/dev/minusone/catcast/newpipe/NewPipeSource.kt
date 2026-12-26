@@ -83,11 +83,11 @@ class NewPipeSource(private val http: OkHttpClient) : SearchableSource {
                 ?: throw IOException("No audio the Chromecast can play")
             return@io Playable.Hls(hls.content, fragmentedMp4 = hls.format?.mimeType == "audio/mp4")
         }
-        val videos = pickVideos(info.videoOnlyStreams.filter(::isPlainFile), quality.maxHeight)
+        val video = pickVideo(info.videoOnlyStreams.filter(::isPlainFile), quality.maxHeight)
         // DASH needs the index of each file, so only AAC in MP4 qualifies here.
         val sound = pickAudio(audio.filter { it.indexEnd > 0 && it.codec.orEmpty().startsWith("mp4a") })
-        if (videos.isNotEmpty() && sound != null) {
-            return@io Playable.Split(videos.map(::track), track(sound), info.duration.toDouble())
+        if (video != null && sound != null) {
+            return@io Playable.Split(track(video), track(sound), info.duration.toDouble())
         }
         val combined = info.videoStreams.filter(::isPlainFile).filter { it.format?.mimeType == "video/mp4" }
         val best = combined.filter { it.height() <= quality.maxHeight }.maxByOrNull { it.height() } ?: combined.minByOrNull { it.height() }
@@ -130,13 +130,16 @@ class NewPipeSource(private val http: OkHttpClient) : SearchableSource {
     internal companion object {
         private const val MAX_LOOKUPS = 5
 
-        /** Everything since the 2013 model decodes H.264, up to 1080p30 or 720p60. */
-        fun pickVideos(streams: List<VideoStream>, maxHeight: Int): List<VideoStream> {
+        /**
+         * Everything since the 2013 model decodes H.264, up to 1080p30 or 720p60. Only the wanted size is
+         * offered: given a choice, old models settle on 480p even when the network can carry far more.
+         */
+        fun pickVideo(streams: List<VideoStream>, maxHeight: Int): VideoStream? {
             val usable = streams
                 .filter { it.codec.orEmpty().startsWith("avc1") && it.indexEnd > 0 }
                 .filter { it.fps <= if (it.height > 720) 30 else 60 }
-                .distinctBy { it.height }
-            return usable.filter { it.height <= maxHeight }.ifEmpty { listOfNotNull(usable.minByOrNull { it.height }) }
+            return usable.filter { it.height <= maxHeight }.maxWithOrNull(compareBy<VideoStream> { it.height }.thenBy { it.bitrate })
+                ?: usable.minByOrNull { it.height }
         }
 
         /** The original language if there are dubs, then AAC/MP3 (Opus is patchy on old models), then bitrate. */

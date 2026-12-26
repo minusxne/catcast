@@ -27,8 +27,8 @@ sealed interface Playable {
     /** One file with everything in it. */
     data class Single(val resource: Resource) : Playable
 
-    /** Video and audio as separate files, as YouTube serves them. The Chromecast picks among [videos] by bandwidth. */
-    data class Split(val videos: List<Track>, val audio: Track, val durationSec: Double) : Playable
+    /** Video and audio as separate files, as YouTube serves them. */
+    data class Split(val video: Track, val audio: Track, val durationSec: Double) : Playable
 
     /** An HLS playlist open to anyone: the Chromecast fetches it itself, nothing is relayed. */
     data class Hls(val url: String, val fragmentedMp4: Boolean) : Playable

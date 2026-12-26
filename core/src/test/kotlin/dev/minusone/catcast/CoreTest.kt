@@ -88,14 +88,14 @@ class CoreTest {
         fun track(codec: String, mime: String, h: Int) =
             Playable.Track(TextResource("", mime), codec, 1000, 0L..740L, 741L..2000L, h * 16 / 9, h)
         val split = Playable.Split(
-            listOf(track("avc1.4D401F", "video/mp4", 720), track("avc1.4D401E", "video/mp4", 480)),
+            track("avc1.4D401F", "video/mp4", 720),
             track("mp4a.40.2", "audio/mp4", 0), 212.5,
         )
         val xml = DashManifest.build(split) { "http://host/${it.codecs}" }
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
         assertEquals("PT212.500S", doc.documentElement.getAttribute("mediaPresentationDuration"))
-        assertEquals(3, doc.getElementsByTagName("Representation").length)
-        assertEquals("http://host/mp4a.40.2", doc.getElementsByTagName("BaseURL").item(2).textContent)
+        assertEquals(2, doc.getElementsByTagName("Representation").length)
+        assertEquals("http://host/mp4a.40.2", doc.getElementsByTagName("BaseURL").item(1).textContent)
     }
 
     @Test fun `local files are recognised by type`() {

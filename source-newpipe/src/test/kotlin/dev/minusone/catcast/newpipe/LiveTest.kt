@@ -43,7 +43,7 @@ class LiveTest {
             when (playable) {
                 is Playable.Single -> playable.resource.open(null).use { println("  ${playable.resource.mime}, ${it.total} bytes") }
                 is Playable.Hls -> println("  HLS, fragmented MP4: ${playable.fragmentedMp4}")
-                is Playable.Split -> println("  ${playable.videos.map { it.height }} + ${playable.audio.codecs}")
+                is Playable.Split -> println("  ${playable.video.height}p + ${playable.audio.codecs}")
             }
             assertTrue(source.search("daft punk", category, page.next).entries.isNotEmpty())
         }

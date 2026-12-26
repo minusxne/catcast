@@ -47,6 +47,8 @@ data class CastMedia(
     val subtitle: String?,
     val image: String?,
     val duration: Double?,
+    /** Lines of the picture actually being decoded, once known. */
+    val height: Int?,
     /** Position in seconds when [updatedAt] (System.nanoTime) was taken. */
     val position: Double,
     val updatedAt: Long,
@@ -274,6 +276,7 @@ class CastClient(val device: CastDevice, private val scope: CoroutineScope) {
                 subtitle = meta?.let { it.text("subtitle") ?: it.text("artist") } ?: old?.subtitle,
                 image = ((meta?.get("images") as? JsonArray)?.firstOrNull() as? JsonObject)?.text("url") ?: old?.image,
                 duration = info?.number("duration")?.takeIf { it > 0 } ?: old?.duration,
+                height = s.obj("videoInfo")?.number("height")?.toInt()?.takeIf { it > 0 } ?: old?.height,
                 position = s.number("currentTime") ?: old?.position ?: 0.0,
                 updatedAt = System.nanoTime(),
             ))

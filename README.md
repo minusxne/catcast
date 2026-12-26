@@ -45,6 +45,7 @@ YouTube, files, links ──► Source ──► CastController ──► MediaS
 YouTube serves video and audio as separate files, on addresses that only work from the network address
 that asked for them. So catcast relays both and gives the Chromecast a DASH manifest that joins them.
 It sticks to H.264 and AAC, up to 1080p30 or 720p60, which every Chromecast since the first (2013) plays.
+Only the quality you pick is offered; the player shows the resolution the TV is really getting.
 
 ### Adding a source
 
